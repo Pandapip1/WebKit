@@ -223,6 +223,35 @@ static void testNavigationPolicy(PolicyClientTest* test, gconstpointer)
     g_assert_cmpint(test->m_loadEvents.size(), ==, 0);
 }
 
+static void testNavigationPolicyDownloadAttribute(PolicyClientTest* test, gconstpointer)
+{
+    test->loadHtml("<html><body><a id='named' href='/download' download='suggested.txt'>named</a>"
+        "<a id='empty' href='/download' download>empty</a><a id='plain' href='/download'>plain</a></body></html>",
+        kServer->getURIForPath("/").data());
+    test->waitUntilLoadFinished();
+
+    test->m_policyDecisionTypeFilter = WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION;
+    test->m_policyDecisionResponse = PolicyClientTest::Ignore;
+    test->m_haltMainLoopAfterMakingDecision = true;
+    struct {
+        const char* linkID;
+        const char* downloadAttribute;
+    } links[] = { { "named", "suggested.txt" }, { "empty", "" }, { "plain", nullptr } };
+    for (const auto& link : links) {
+        test->m_previousPolicyDecision = nullptr;
+        GUniquePtr<char> script(g_strdup_printf("document.getElementById('%s').click();", link.linkID));
+        webkit_web_view_evaluate_javascript(test->m_webView.get(), script.get(), -1, nullptr, nullptr, nullptr, nullptr, nullptr);
+        while (!test->m_previousPolicyDecision)
+            g_main_loop_run(test->m_mainLoop);
+
+        WebKitNavigationAction* navigationAction = webkit_navigation_policy_decision_get_navigation_action(
+            WEBKIT_NAVIGATION_POLICY_DECISION(test->m_previousPolicyDecision.get()));
+        WebKitURIRequest* request = webkit_navigation_action_get_request(navigationAction);
+        ASSERT_CMP_CSTRING(webkit_uri_request_get_uri(request), ==, kServer->getURIForPath("/download"));
+        g_assert_cmpstr(webkit_navigation_action_get_download_attribute(navigationAction), ==, link.downloadAttribute);
+    }
+}
+
 static void testResponsePolicy(PolicyClientTest* test, gconstpointer)
 {
     test->m_policyDecisionTypeFilter = WEBKIT_POLICY_DECISION_TYPE_RESPONSE;
@@ -425,6 +454,7 @@ void beforeAll()
     kServer->run(serverCallback);
 
     PolicyClientTest::add("WebKitPolicyClient", "navigation-policy", testNavigationPolicy);
+    PolicyClientTest::add("WebKitPolicyClient", "navigation-policy-download-attribute", testNavigationPolicyDownloadAttribute);
     PolicyClientTest::add("WebKitPolicyClient", "response-policy", testResponsePolicy);
     PolicyClientTest::add("WebKitPolicyClient", "autoplay-policy", testAutoplayPolicy);
     PolicyClientTest::add("WebKitPolicyClient", "custom-user-agent-policy", testCustomUserAgentPolicy);
