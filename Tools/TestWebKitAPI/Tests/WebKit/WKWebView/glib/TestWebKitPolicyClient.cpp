@@ -164,6 +164,7 @@ public:
     bool m_respondToPolicyDecisionAsynchronously { false };
     bool m_haltMainLoopAfterMakingDecision { false };
     std::optional<bool> m_autoplayed;
+    unsigned m_downloadsStarted { 0 };
     GRefPtr<WebKitPolicyDecision> m_previousPolicyDecision;
     GRefPtr<WebKitWebsitePolicies> m_websitePolicies;
 };
@@ -250,6 +251,64 @@ static void testNavigationPolicyDownloadAttribute(PolicyClientTest* test, gconst
         ASSERT_CMP_CSTRING(webkit_uri_request_get_uri(request), ==, kServer->getURIForPath("/download"));
         g_assert_cmpstr(webkit_navigation_action_get_download_attribute(navigationAction), ==, link.downloadAttribute);
     }
+}
+
+static void downloadStartedCallback(PolicyClientTest* test, WebKitDownload* download)
+{
+    test->m_downloadsStarted++;
+    webkit_download_cancel(download);
+    g_main_loop_quit(test->m_mainLoop);
+}
+
+static void connectDownloadStarted(PolicyClientTest* test)
+{
+#if ENABLE(2022_GLIB_API)
+    g_signal_connect_swapped(webkit_web_view_get_network_session(test->m_webView.get()), "download-started", G_CALLBACK(downloadStartedCallback), test);
+#else
+    g_signal_connect_swapped(webkit_web_view_get_context(test->m_webView.get()), "download-started", G_CALLBACK(downloadStartedCallback), test);
+#endif
+}
+
+static void disconnectDownloadStarted(PolicyClientTest* test)
+{
+#if ENABLE(2022_GLIB_API)
+    g_signal_handlers_disconnect_by_data(webkit_web_view_get_network_session(test->m_webView.get()), test);
+#else
+    g_signal_handlers_disconnect_by_data(webkit_web_view_get_context(test->m_webView.get()), test);
+#endif
+}
+
+static void testNavigationPolicyUseDownloadAttributeLink(PolicyClientTest* test, gconstpointer)
+{
+    test->loadHtml("<html><body><a id='link' href='/' download='suggested.txt'>link</a></body></html>",
+        kServer->getURIForPath("/download-link").data());
+    test->waitUntilLoadFinished();
+    connectDownloadStarted(test);
+
+    test->m_policyDecisionTypeFilter = WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION;
+    test->m_policyDecisionResponse = PolicyClientTest::Use;
+    webkit_web_view_evaluate_javascript(test->m_webView.get(), "document.getElementById('link').click();", -1, nullptr, nullptr, nullptr, nullptr, nullptr);
+    test->waitUntilLoadFinished();
+    disconnectDownloadStarted(test);
+
+    g_assert_cmpint(test->m_downloadsStarted, ==, 0);
+    ASSERT_CMP_CSTRING(webkit_web_view_get_uri(test->m_webView.get()), ==, kServer->getURIForPath("/"));
+}
+
+static void testNavigationPolicyDefaultDownloadsDownloadAttributeLink(PolicyClientTest* test, gconstpointer)
+{
+    test->loadHtml("<html><body><a id='link' href='/' download='suggested.txt'>link</a></body></html>",
+        kServer->getURIForPath("/download-link").data());
+    test->waitUntilLoadFinished();
+    connectDownloadStarted(test);
+
+    webkit_web_view_evaluate_javascript(test->m_webView.get(), "document.getElementById('link').click();", -1, nullptr, nullptr, nullptr, nullptr, nullptr);
+    while (!test->m_downloadsStarted)
+        g_main_loop_run(test->m_mainLoop);
+    disconnectDownloadStarted(test);
+
+    g_assert_cmpint(test->m_downloadsStarted, ==, 1);
+    ASSERT_CMP_CSTRING(webkit_web_view_get_uri(test->m_webView.get()), ==, kServer->getURIForPath("/download-link"));
 }
 
 static void testResponsePolicy(PolicyClientTest* test, gconstpointer)
@@ -455,6 +514,8 @@ void beforeAll()
 
     PolicyClientTest::add("WebKitPolicyClient", "navigation-policy", testNavigationPolicy);
     PolicyClientTest::add("WebKitPolicyClient", "navigation-policy-download-attribute", testNavigationPolicyDownloadAttribute);
+    PolicyClientTest::add("WebKitPolicyClient", "navigation-policy-use-download-attribute-link", testNavigationPolicyUseDownloadAttributeLink);
+    PolicyClientTest::add("WebKitPolicyClient", "navigation-policy-default-downloads-download-attribute-link", testNavigationPolicyDefaultDownloadsDownloadAttributeLink);
     PolicyClientTest::add("WebKitPolicyClient", "response-policy", testResponsePolicy);
     PolicyClientTest::add("WebKitPolicyClient", "autoplay-policy", testAutoplayPolicy);
     PolicyClientTest::add("WebKitPolicyClient", "custom-user-agent-policy", testCustomUserAgentPolicy);
