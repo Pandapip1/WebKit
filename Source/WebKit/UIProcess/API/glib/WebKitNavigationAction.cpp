@@ -265,8 +265,8 @@ WebKitFrameInfo* webkit_navigation_action_get_target_frame_info(WebKitNavigation
  * The value is an empty string if the attribute is present without a value, and %NULL
  * if the @navigation was not triggered by a link with a `download` attribute.
  *
- * Using the policy decision of a @navigation with a `download` attribute starts a
- * download instead of displaying the content.
+ * The default handler of #WebKitWebView::decide-policy downloads such a @navigation;
+ * using its policy decision displays the content instead.
  *
  * Returns: (nullable): the `download` attribute of the link, or %NULL
  *

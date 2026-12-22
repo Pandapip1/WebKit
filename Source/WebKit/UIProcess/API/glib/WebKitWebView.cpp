@@ -673,7 +673,11 @@ static WebKitWebView* webkitWebViewCreate(WebKitWebView*, WebKitNavigationAction
 static gboolean webkitWebViewDecidePolicy(WebKitWebView*, WebKitPolicyDecision* decision, WebKitPolicyDecisionType decisionType)
 {
     if (decisionType != WEBKIT_POLICY_DECISION_TYPE_RESPONSE) {
-        webkit_policy_decision_use(decision);
+        WebKitNavigationAction* navigationAction = webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(decision));
+        if (webkit_navigation_action_get_download_attribute(navigationAction))
+            webkit_policy_decision_download(decision);
+        else
+            webkit_policy_decision_use(decision);
         return TRUE;
     }
 
