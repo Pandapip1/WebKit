@@ -256,3 +256,28 @@ WebKitFrameInfo* webkit_navigation_action_get_target_frame_info(WebKitNavigation
     }
     return navigation->targetFrame.get();
 }
+
+/**
+ * webkit_navigation_action_get_download_attribute:
+ * @navigation: a #WebKitNavigationAction
+ *
+ * Gets the value of the `download` attribute of the link that triggered the @navigation.
+ * The value is an empty string if the attribute is present without a value, and %NULL
+ * if the @navigation was not triggered by a link with a `download` attribute.
+ *
+ * Using the policy decision of a @navigation with a `download` attribute starts a
+ * download instead of displaying the content.
+ *
+ * Returns: (nullable): the `download` attribute of the link, or %NULL
+ *
+ * Since: 2.56
+ */
+const char* webkit_navigation_action_get_download_attribute(WebKitNavigationAction* navigation)
+{
+    g_return_val_if_fail(navigation, nullptr);
+    if (!navigation->action->shouldPerformDownload())
+        return nullptr;
+    if (!navigation->downloadAttribute)
+        navigation->downloadAttribute = makeUTF8CString(navigation->action->downloadAttribute());
+    return navigation->downloadAttribute->legacyCStringPointer();
+}

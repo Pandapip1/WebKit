@@ -39,6 +39,7 @@ struct _WebKitNavigationAction {
     RefPtr<API::NavigationAction> action;
     GRefPtr<WebKitURIRequest> request;
     std::optional<UTF8CString> frameName;
+    std::optional<UTF8CString> downloadAttribute;
     GRefPtr<WebKitFrameInfo> sourceFrame;
     GRefPtr<WebKitFrameInfo> targetFrame;
 };

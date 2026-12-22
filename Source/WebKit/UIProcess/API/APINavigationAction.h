@@ -69,6 +69,7 @@ public:
     bool shouldOpenExternalSchemes() const { return m_navigationActionData.shouldOpenExternalURLsPolicy == WebCore::ShouldOpenExternalURLsPolicy::ShouldAllow || m_navigationActionData.shouldOpenExternalURLsPolicy == WebCore::ShouldOpenExternalURLsPolicy::ShouldAllowExternalSchemesButNotAppLinks; }
     bool shouldOpenAppLinks() const { return m_shouldOpenAppLinks && m_navigationActionData.shouldOpenExternalURLsPolicy == WebCore::ShouldOpenExternalURLsPolicy::ShouldAllow; }
     bool shouldPerformDownload() const { return !m_navigationActionData.downloadAttribute.isNull(); }
+    const WTF::String& downloadAttribute() const LIFETIME_BOUND { return m_navigationActionData.downloadAttribute; }
     bool isRedirect() const { return !m_navigationActionData.redirectResponse.isNull(); }
     bool isContentRuleListRedirect() const { return m_navigationActionData.isContentRuleListRedirect; }
     bool hasOpener() const { return m_navigationActionData.hasOpener; }
